@@ -145,7 +145,7 @@ const normalizeUiMachineStatus = (status) => {
       return 'ACTIVE';
     case 'BUSY':
     case 'busy':
-      return 'BUSY';
+      return 'busy';
     case 'OFFLINE':
     case 'MAINTENANCE':
     case 'Maintenance':
@@ -400,7 +400,7 @@ export const AppProvider = ({ children }) => {
     }
 
     machines.forEach((machine) => {
-      if (machine.status !== 'ACTIVE' && machine.status !== 'BUSY') {
+      if (machine.status !== 'ACTIVE' && machine.status !== 'busy') {
         list.push({
           id: `alert-machine-${machine.id}`,
           type: 'machine_status',
@@ -597,10 +597,23 @@ export const AppProvider = ({ children }) => {
   };
 
   useEffect(() => {
+    if (!token || user?.isDemo) return;
+    
+    // Initial load
     refreshBackendData().catch((error) => {
       setBackendError(error.message || 'Unable to load backend data');
       setIsBackendLoading(false);
     });
+    
+    // Poll every 30 seconds
+    const intervalId = setInterval(() => {
+      refreshBackendData().catch((error) => {
+        console.error('Polling failed:', error);
+      });
+    }, 30000);
+    
+    // Cleanup interval on unmount or when token changes
+    return () => clearInterval(intervalId);
   }, [token, user?.arcadeId]);
 
   useEffect(() => {
@@ -904,12 +917,13 @@ export const AppProvider = ({ children }) => {
     if (!arcadeId) throw new Error('Arcade ID is missing in your login token');
 
     const payload = {
-      machine_id: machine.id,
+      id: machine.id,
       name: machine.name,
       status: normalizeApiMachineStatus(machine.status),
       cost_per_play: Number(machine.price || 0),
       arcade_id: arcadeId,
-      ip_address: machine.ipAddress || ''
+      ip_address: machine.ipAddress || '',
+      secret_key: machine.secretKey || ''
     };
 
     if (machine.remark?.trim()) {
@@ -1007,7 +1021,7 @@ export const AppProvider = ({ children }) => {
     return normalized;
   }, [token]);
 
-  const updateAnalytics = async (period = 'day') => {
+  const updateAnalytics = useCallback(async (period = 'day') => {
     if (!token) return;
     setIsBackendLoading(true);
     try {
@@ -1026,7 +1040,7 @@ export const AppProvider = ({ children }) => {
     } finally {
       setIsBackendLoading(false);
     }
-  };
+  }, [token, user?.arcadeId]);
 
   const fetchRechargeHistory = async (params = {}) => {
     if (!token) throw new Error('Authentication required');
@@ -1153,14 +1167,9 @@ export const AppProvider = ({ children }) => {
 
   const patchManagedMachine = async (machineId, { status, cost }) => {
     if (!token) throw new Error('Please login again to update machine');
-    const response = await patchManagerMachineRequest(token, machineId, { status, cost });
-    const updatedMachine = enrichMachineRecord({
-      id: machineId,
-      status: status ? normalizeUiMachineStatus(status) : undefined,
-      price: cost ? Number(cost) : undefined,
-      cost_per_play: cost ? Number(cost) : undefined
-    });
-    updateMachine(updatedMachine);
+    const apiStatus = status ? normalizeApiMachineStatus(status) : undefined;
+    const response = await patchManagerMachineRequest(token, machineId, { status: apiStatus, cost });
+    await refreshBackendData();
     return response;
   };
 

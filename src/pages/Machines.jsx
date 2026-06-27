@@ -1,23 +1,19 @@
 import React, { useState } from 'react';
-import { Gamepad2, MonitorPlay, Wifi, WifiOff, AlertTriangle, Edit, X, Search, Plus, RefreshCw } from 'lucide-react';
+import { Gamepad2, MonitorPlay, Wifi, AlertTriangle, Edit, X, Search, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { heartbeatRequest } from '../lib/api';
 
 const Machines = () => {
   // Machine administration page used in manager mode.
   // machines: arcade machines state (status, revenue). users+inventory link staff to machine checks.
-  const { machines, users, updateMachine, createManagedMachine, updateManagedMachineStatus, syncMachineDetails, inventory, addTransaction, addLog } = useApp();
+  const { machines, updateMachine, createManagedMachine, patchManagedMachine, syncMachineDetails, addLog } = useApp();
   const [searchTerm, setSearchTerm] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [formData, setFormData] = useState({ id: '', name: '', type: 'Arcade', status: 'ACTIVE', remark: '', price: 10, arcadeId: '', ipAddress: '' });
+  const [formData, setFormData] = useState({ id: '', name: '', type: 'Arcade', status: 'ACTIVE', remark: '', price: 10, arcadeId: '', ipAddress: '', secretKey: '' });
   const [error, setError] = useState('');
   const [revenueView, setRevenueView] = useState('DAILY'); // DAILY | MONTH | YEAR
-  const [isCheckOpen, setIsCheckOpen] = useState(false);
   const [heartbeatResult, setHeartbeatResult] = useState(null);
   const [opsError, setOpsError] = useState('');
-  const [checkMachine, setCheckMachine] = useState(null);
-  const [selectedStaffId, setSelectedStaffId] = useState('');
-  const [checkNote, setCheckNote] = useState('');
   const [isScanning, setIsScanning] = useState(false);
   const [scanResults, setScanResults] = useState(null);
   const { user } = useApp();
@@ -133,15 +129,10 @@ const Machines = () => {
           remark: formData.remark.trim() || ''
         };
 
-        if (existing.status !== formData.status) {
-          await updateManagedMachineStatus({
-            machineId: existing.id,
-            status: formData.status,
-            currentMachine: nextMachine
-          });
-        }
-
-        updateMachine(nextMachine);
+        await patchManagedMachine(existing.id, {
+          status: formData.status,
+          cost: String(formData.price)
+        });
       } else {
         await createManagedMachine({
           ...formData,
@@ -157,37 +148,6 @@ const Machines = () => {
     } catch (apiError) {
       setError(apiError.message || 'Unable to process machine request');
     }
-  };
-
-  const openCheckModal = (machine) => {
-    setCheckMachine(machine);
-    setSelectedStaffId('');
-    setCheckNote('');
-    setIsCheckOpen(true);
-  };
-
-  // Confirm machine inspection by a staff member.
-  // Staff must exist in users and have an assigned card in inventory.
-  const handleConfirmCheck = () => {
-    if (!selectedStaffId) return;
-    const staffUser = users.find(u => u.id === selectedStaffId && u.role === 'STAFF');
-    if (!staffUser) return;
-    const userCard = inventory.find(c => c.userId === staffUser.id);
-    if (!userCard) return;
-
-    const tx = {
-      id: `TX-${Date.now()}`,
-      time: new Date().toLocaleTimeString(),
-      cardId: userCard.id,
-      type: 'TEST',
-      amount: 0,
-      terminal: checkMachine.name,
-      status: 'SUCCESS'
-    };
-    addTransaction(tx);
-    addLog('INFO', `Machine ${checkMachine.name} checked by ${staffUser.name}`, 'Machines');
-    updateMachine({ ...checkMachine, lastPing: 'Just now' });
-    setIsCheckOpen(false);
   };
 
   return (
@@ -256,7 +216,7 @@ const Machines = () => {
         <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
           <p className="text-gray-500 text-xs font-medium uppercase">Busy</p>
           <h3 className="text-2xl font-bold text-blue-600 mt-1">
-            {machines.filter(m => m.status === 'BUSY' || m.status === 'busy').length}
+            {machines.filter(m => m.status === 'busy').length}
           </h3>
         </div>
         <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
@@ -336,13 +296,6 @@ const Machines = () => {
                         title="Edit"
                       >
                         <Edit size={18} />
-                      </button>
-                      <button 
-                        onClick={() => openCheckModal(machine)}
-                        className="bg-green-600 hover:bg-green-700 text-white p-2 rounded-lg transition-colors" 
-                        title="Check Machine"
-                      >
-                        <MonitorPlay size={18} />
                       </button>
                     </div>
                   </td>
@@ -446,32 +399,44 @@ const Machines = () => {
                 </div>
               </div>
 
-              {/* Only show Arcade ID and IP Address in create mode */}
+              {/* Only show Arcade ID, IP Address, and Secret Key in create mode */}
               {!machines.some((machine) => machine.id === formData.id) && (
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Arcade ID</label>
-                    <input 
-                      type="text" 
-                      className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none"
-                      value={formData.arcadeId}
-                      onChange={(e) => setFormData({...formData, arcadeId: e.target.value})}
-                      placeholder="e.g. ARC-001"
-                    />
+                <>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Arcade ID</label>
+                      <input 
+                        type="text" 
+                        className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none"
+                        value={formData.arcadeId}
+                        onChange={(e) => setFormData({...formData, arcadeId: e.target.value})}
+                        placeholder="e.g. ARC-001"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">IP Address</label>
+                      <input 
+                        type="text" 
+                        className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none"
+                        value={formData.ipAddress}
+                        onChange={(e) => setFormData({...formData, ipAddress: e.target.value})}
+                        placeholder="192.168.1.10"
+                      />
+                    </div>
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">IP Address</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Secret Key</label>
                     <input 
                       type="text" 
+                      required
                       className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none"
-                      value={formData.ipAddress}
-                      onChange={(e) => setFormData({...formData, ipAddress: e.target.value})}
-                      placeholder="192.168.1.10"
+                      value={formData.secretKey}
+                      onChange={(e) => setFormData({...formData, secretKey: e.target.value})}
+                      placeholder="Enter secret key"
                     />
                   </div>
-                </div>
+                </>
               )}
-
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Cost per Play (tokens)</label>
                 <input 
@@ -494,71 +459,6 @@ const Machines = () => {
                 <span>{machines.some((machine) => machine.id === formData.id) ? 'Save Changes' : 'Add Machine'}</span>
               </button>
             </form>
-          </div>
-        </div>
-      )}
-
-      {/* Check Machine Modal */}
-      {isCheckOpen && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in duration-200">
-            <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50">
-              <h3 className="text-xl font-bold text-gray-900">Check Machine</h3>
-              <button 
-                onClick={() => setIsCheckOpen(false)}
-                className="text-gray-400 hover:text-gray-600"
-              >
-                <X size={24} />
-              </button>
-            </div>
-            <div className="p-8 space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Machine</label>
-                <div className="px-4 py-3 border border-gray-200 rounded-xl bg-gray-50 font-bold">{checkMachine?.name} ({checkMachine?.id})</div>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Select Staff</label>
-                <select
-                  className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none bg-white"
-                  value={selectedStaffId}
-                  onChange={(e) => setSelectedStaffId(e.target.value)}
-                >
-                  <option value="">Choose staff member...</option>
-                  {users.filter(u => u.role === 'STAFF').map(st => (
-                    <option key={st.id} value={st.id}>{st.name} ({st.id})</option>
-                  ))}
-                </select>
-                {selectedStaffId && (
-                  <p className="text-xs text-gray-500 mt-2">Card assigned: <span className="font-mono font-bold">{inventory.find(c => c.userId === selectedStaffId)?.id || 'N/A'}</span></p>
-                )}
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Inspection Note (optional)</label>
-                <input 
-                  type="text"
-                  className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none"
-                  value={checkNote}
-                  onChange={(e) => setCheckNote(e.target.value)}
-                  placeholder="e.g. Controls tested, sound OK"
-                />
-              </div>
-
-              <div className="flex space-x-3 pt-4">
-                <button 
-                  onClick={() => setIsCheckOpen(false)}
-                  className="flex-1 px-4 py-3 border border-gray-300 text-gray-700 rounded-xl hover:bg-gray-50 font-bold"
-                >
-                  Cancel
-                </button>
-                <button 
-                  onClick={handleConfirmCheck}
-                  className="flex-1 px-4 py-3 bg-green-600 hover:bg-green-700 text-white rounded-xl font-bold shadow-md"
-                  disabled={!selectedStaffId}
-                >
-                  Confirm Check
-                </button>
-              </div>
-            </div>
           </div>
         </div>
       )}

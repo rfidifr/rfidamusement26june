@@ -27,15 +27,13 @@ const ManagerDashboardHome = () => {
   const navigate = useNavigate();
   const [period, setPeriod] = React.useState('day');
 
-  // Call updateAnalytics on mount
   React.useEffect(() => {
-    updateAnalytics('day');
-  }, [updateAnalytics]);
+    updateAnalytics(period);
+  }, [period, updateAnalytics]);
 
   const handlePeriodChange = (e) => {
     const newPeriod = e.target.value;
     setPeriod(newPeriod);
-    updateAnalytics(newPeriod);
   };
 
   const totalCards = dashboardSummary?.total_cards ?? inventory.length;
@@ -222,10 +220,15 @@ const ManagerDashboardHome = () => {
           <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
             <h3 className="text-lg font-bold text-gray-800 mb-6">Recent Activity</h3>
             <div className="space-y-6">
-              {logs.length === 0 ? (
-                <p className="text-gray-500 text-sm text-center py-4">No recent activity.</p>
-              ) : (
-                logs.slice(0, 5).map((log) => (
+              {(() => {
+                const filteredLogs = logs.filter(log => 
+                  !log.message?.toLowerCase().includes('logged in') && 
+                  !log.message?.toLowerCase().includes('logged out')
+                );
+                if (filteredLogs.length === 0) {
+                  return <p className="text-gray-500 text-sm text-center py-4">No recent activity.</p>;
+                }
+                return filteredLogs.slice(0, 5).map((log) => (
                   <div key={log.id} className="flex items-start space-x-3">
                     <div className={`w-2 h-2 mt-2 rounded-full flex-shrink-0 ${
                       log.type === 'ERROR' ? 'bg-red-500' :
@@ -239,8 +242,8 @@ const ManagerDashboardHome = () => {
                       </p>
                     </div>
                   </div>
-                ))
-              )}
+                ));
+              })()}
             </div>
             <button
               onClick={() => navigate('/admin/logs')}

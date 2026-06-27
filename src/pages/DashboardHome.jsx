@@ -35,10 +35,9 @@ const DashboardHome = () => {
   const { inventory, machines, logs, revenueTrends, dashboardSummary, updateAnalytics } = useApp();
   const [period, setPeriod] = React.useState('day');
 
-  // Call updateAnalytics on mount
   React.useEffect(() => {
-    updateAnalytics('day');
-  }, [updateAnalytics]);
+    updateAnalytics(period);
+  }, [period, updateAnalytics]);
 
   const totalRevenue = dashboardSummary?.total_revenue ?? dashboardSummary?.today_revenue ?? machines.reduce((sum, machine) => sum + (machine.revenueToday || 0), 0);
   const activeCards = dashboardSummary?.active_cards ?? inventory.filter((card) => card.status === 'ACTIVE').length;
@@ -47,7 +46,6 @@ const DashboardHome = () => {
   const handlePeriodChange = (e) => {
     const nextPeriod = e.target.value;
     setPeriod(nextPeriod);
-    updateAnalytics(nextPeriod);
   };
 
   const chartData = revenueTrends.length > 0 ? revenueTrends : [
@@ -85,7 +83,7 @@ const DashboardHome = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <StatCard
           title="Today's Revenue"
           value={formatRevenue(totalRevenue)}
@@ -99,13 +97,6 @@ const DashboardHome = () => {
           subtext="Total active in system"
           icon={CreditCard}
           color="bg-purple-600"
-        />
-        <StatCard
-          title="Active Players"
-          value={activePlayers}
-          subtext="Currently on floor"
-          icon={Users}
-          color="bg-green-600"
         />
       </div>
 
@@ -154,10 +145,15 @@ const DashboardHome = () => {
           <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
             <h3 className="text-lg font-bold text-gray-800 mb-6">Recent Activity</h3>
             <div className="space-y-6">
-              {logs.length === 0 ? (
-                <p className="text-gray-500 text-sm text-center py-4">No recent activity.</p>
-              ) : (
-                logs.slice(0, 5).map((log) => (
+              {(() => {
+                const filteredLogs = logs.filter(log => 
+                  !log.message?.toLowerCase().includes('logged in') && 
+                  !log.message?.toLowerCase().includes('logged out')
+                );
+                if (filteredLogs.length === 0) {
+                  return <p className="text-gray-500 text-sm text-center py-4">No recent activity.</p>;
+                }
+                return filteredLogs.slice(0, 5).map((log) => (
                   <div key={log.id} className="flex items-start space-x-3">
                     <div className={`w-2 h-2 mt-2 rounded-full flex-shrink-0 ${
                       log.type === 'ERROR' ? 'bg-red-500' :
@@ -171,8 +167,8 @@ const DashboardHome = () => {
                       </p>
                     </div>
                   </div>
-                ))
-              )}
+                ));
+              })()}
             </div>
           </div>
         </div>

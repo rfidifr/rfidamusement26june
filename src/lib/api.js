@@ -258,7 +258,8 @@ export const createMachineRequest = (token, payload) =>
       status: payload?.status,
       cost_per_play: payload?.cost_per_play,
       arcade_id: payload?.arcade_id,
-      ip_address: payload?.ip_address
+      ip_address: payload?.ip_address,
+      secret_key: payload?.secret_key
     })
   });
 

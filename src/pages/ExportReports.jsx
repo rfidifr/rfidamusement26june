@@ -76,7 +76,11 @@ const ExportReports = () => {
     mixed: {
       label: 'Audit: Mixed Logs',
       filename: 'mixed-logs',
-      getData: () => filterByDateRange(logs)
+      getData: () => filterByDateRange(logs.filter((log) => {
+        if (!isManager) return true;
+        const msg = String(log.message || '').toLowerCase();
+        return !(msg.includes('login') || msg.includes('logged in') || msg.includes('login failed') || msg.includes('logged out'));
+      }))
     },
     login: {
       label: 'Audit: System Logins',

@@ -149,10 +149,11 @@ const ManagerLogs = () => {
     const isLoginLog =
       normalizedMessage.includes('login') ||
       normalizedMessage.includes('logged in') ||
-      normalizedMessage.includes('login failed');
+      normalizedMessage.includes('login failed') ||
+      normalizedMessage.includes('logged out');
 
     const matchesView =
-      (view === 'MIXED') ||
+      (view === 'MIXED' && !isLoginLog) ||
       (view === 'LOGIN' && isLoginLog) ||
       (view === 'RECHARGE' && (
         normalizedMessage.includes('recharge') ||
@@ -412,7 +413,7 @@ const ManagerLogs = () => {
                     <tr key={entry.id ?? `${entry.card_id}-${getEntryTime(entry)}-${index}`} className="hover:bg-gray-50">
                       <td className="px-4 py-3 font-mono text-gray-600">{formatTimestamp(getEntryTime(entry))}</td>
                       <td className="px-4 py-3 font-mono text-gray-900">{entry.card_id || entry.cardId || '-'}</td>
-                      <td className="px-4 py-3 text-gray-700">₹{getRechargeAmountValue(entry)}</td>
+                      <td className="px-4 py-3 text-gray-700">{getRechargeAmountValue(entry)}</td>
                       <td className="px-4 py-3 text-gray-700">{getTokensIssuedValue(entry)}</td>
                       <td className="px-4 py-3">
                         <span className="px-2 py-1 bg-gray-100 rounded text-xs font-medium">{entry.payment_type || entry.paymentMethod || 'CASH'}</span>

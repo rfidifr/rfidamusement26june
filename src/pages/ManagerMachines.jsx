@@ -8,7 +8,7 @@ const ManagerMachines = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState('create'); // 'create' or 'edit'
-  const [formData, setFormData] = useState({ id: '', name: '', type: 'Arcade', status: 'ACTIVE', remark: '', price: 10, arcadeId: '', ipAddress: '' });
+  const [formData, setFormData] = useState({ id: '', name: '', type: 'Arcade', status: 'ACTIVE', remark: '', price: 10, arcadeId: '', ipAddress: '', secretKey: '' });
   const [error, setError] = useState('');
   const [revenueView, setRevenueView] = useState('DAILY'); // DAILY | MONTH | YEAR
   const [isScanning, setIsScanning] = useState(false);
@@ -153,18 +153,10 @@ const ManagerMachines = () => {
           remark: formData.remark.trim() || ''
         };
 
-        if (existing?.status !== formData.status || Number(existing?.price) !== Number(formData.price)) {
-          await patchManagedMachine(existing.id, {
-            status: formData.status,
-            cost: String(formData.price)
-          });
-        } else if (existing?.status !== formData.status) {
-          await updateManagedMachineStatus({
-            machineId: existing.id,
-            status: formData.status,
-            currentMachine: nextMachine
-          });
-        }
+        await patchManagedMachine(existing.id, {
+          status: formData.status,
+          cost: String(formData.price)
+        });
 
         updateMachine(nextMachine);
       }
@@ -240,7 +232,7 @@ const ManagerMachines = () => {
         <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
           <p className="text-gray-500 text-xs font-medium uppercase">Busy</p>
           <h3 className="text-2xl font-bold text-blue-600 mt-1">
-            {machines.filter(m => m.status === 'BUSY' || m.status === 'busy').length}
+            {machines.filter(m => m.status === 'busy').length}
           </h3>
         </div>
         <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
@@ -435,30 +427,43 @@ const ManagerMachines = () => {
                 </div>
               </div>
 
-              {/* Only show Arcade ID and IP Address in create mode */}
+              {/* Only show Arcade ID, IP Address, and Secret Key in create mode */}
               {modalMode === 'create' && (
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Arcade ID</label>
-                    <input 
-                      type="text" 
-                      className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none"
-                      value={formData.arcadeId}
-                      onChange={(e) => setFormData({...formData, arcadeId: e.target.value})}
-                      placeholder="e.g. ARC-001"
-                    />
+                <>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Arcade ID</label>
+                      <input 
+                        type="text" 
+                        className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none"
+                        value={formData.arcadeId}
+                        onChange={(e) => setFormData({...formData, arcadeId: e.target.value})}
+                        placeholder="e.g. ARC-001"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">IP Address</label>
+                      <input 
+                        type="text" 
+                        className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none"
+                        value={formData.ipAddress}
+                        onChange={(e) => setFormData({...formData, ipAddress: e.target.value})}
+                        placeholder="192.168.1.10"
+                      />
+                    </div>
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">IP Address</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Secret Key</label>
                     <input 
                       type="text" 
+                      required
                       className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none"
-                      value={formData.ipAddress}
-                      onChange={(e) => setFormData({...formData, ipAddress: e.target.value})}
-                      placeholder="192.168.1.10"
+                      value={formData.secretKey}
+                      onChange={(e) => setFormData({...formData, secretKey: e.target.value})}
+                      placeholder="Enter secret key"
                     />
                   </div>
-                </div>
+                </>
               )}
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Price (Tokens)</label>
